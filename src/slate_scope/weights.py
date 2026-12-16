@@ -650,39 +650,44 @@ def _stream_stats(t: _Tensor) -> TensorStats:
             left -= n
             arr = _decode_numpy(raw, t.dtype, t.endian)
             del raw
-            mask: torch.Tensor | None
+            mask: np.ndarray[Any, Any] | None
             if is_float:
-                src = _float_tensor(arr, t.dtype)
+                if t.dtype == "BF16":
+                    wide = (arr.view(np.uint16).astype(np.uint32) << 16).view(np.float32)
+                    src = wide.astype(np.float64)
+                    del wide
+                else:
+                    src = arr.astype(np.float64)
                 del arr
-                mask = torch.isfinite(src)
-                k_fin = int(mask.sum().item())
+                mask = np.isfinite(src)
+                k_fin = int(np.count_nonzero(mask))
                 nonfinite += n - k_fin
                 if k_fin == 0:
                     del src, mask
                     continue
-                zero_count += int((mask & (src == 0)).sum().item())
-                clean = torch.where(mask, src.to(torch.float64), 0.0)
+                zero_count += int(np.count_nonzero(mask & (src == 0.0)))
+                clean = np.where(mask, src, 0.0)
                 del src
             else:
                 k_fin = n
-                zero_count += int((arr == 0).sum())
+                zero_count += int(np.count_nonzero(arr == 0))
                 mask = None
-                clean = torch.from_numpy(arr.astype(np.float64))
+                clean = arr.astype(np.float64)
                 del arr
-            cmax = float(clean.abs().max().item())
+            cmax = float(np.abs(clean).max())
             abs_max = cmax if abs_max is None else max(abs_max, cmax)
             if cmax == 0.0:
                 s_b, mu_b, m2_b = 0.0, 0.0, 0.0
                 del clean, mask
             else:
                 s_b = cmax
-                clean.div_(s_b)
-                mu_b = float(clean.sum().item()) / k_fin
-                clean.sub_(mu_b)
+                clean /= s_b
+                mu_b = float(clean.sum()) / k_fin
+                clean -= mu_b
                 if mask is not None:
-                    clean.masked_fill_(~mask, 0.0)
-                clean.square_()
-                m2_b = float(clean.sum().item())
+                    clean[~mask] = 0.0
+                clean *= clean
+                m2_b = float(clean.sum())
                 del clean, mask
             if n_a == 0:
                 n_a, s_a, mu_a, m2_a = k_fin, s_b, mu_b, m2_b
