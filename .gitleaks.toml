@@ -1,0 +1,7 @@
+title = "slate-scope gitleaks baseline"
+
+[extend]
+useDefault = true
+
+[allowlist]
+paths = ['''^uv\.lock$''']
