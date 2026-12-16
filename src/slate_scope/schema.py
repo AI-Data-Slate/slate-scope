@@ -921,10 +921,17 @@ class _BadRow(Exception):
 
 
 def _row_number(
-    obj: dict[str, Any], key: str, step: int, events: list[tuple[int, str, float | None]]
+    obj: dict[str, Any],
+    key: str,
+    step: int,
+    events: list[tuple[int, str, float | None]],
+    *,
+    null_is_event: bool = False,
 ) -> float | None:
     v = obj[key]
     if v is None:
+        if null_is_event:
+            events.append((step, key, None))
         return None
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         raise _BadRow(key)
@@ -962,7 +969,7 @@ def parse_train_log(path: Path) -> ParsedTrainLog:
                     raise _BadRow("step")
                 if "loss" not in obj:
                     raise _BadRow("loss")
-                loss = _row_number(obj, "loss", step, row_events)
+                loss = _row_number(obj, "loss", step, row_events, null_is_event=True)
                 extras: dict[str, float | None] = {}
                 for key in _NUMERIC_FIELDS:
                     extras[key] = _row_number(obj, key, step, row_events) if key in obj else None

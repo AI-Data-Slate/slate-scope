@@ -522,6 +522,7 @@ def test_parse_train_log_missing_null_nonfinite(tmp_path: Path) -> None:
     assert out.malformed_lines == 1
     assert [r.loss for r in out.rows] == [None, None, 1.0]
     assert out.nonfinite_events == [
+        (1, "loss", None),
         (2, "loss", None),
         (2, "grad_norm", None),
         (2, "lr", None),
